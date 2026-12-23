@@ -66,3 +66,29 @@ it('keeps the old W6 and W20 numbering', () => {
       .map((f) => f.value),
   ).toEqual([20, 8, 14, 2, 16])
 })
+
+describe('tens die of the W100', () => {
+  const model = dieModel('d10tens')
+
+  it('has 0, 10 … 90 exactly once, printed with two digits', () => {
+    const values = Array.from({ length: 10 }, (_, i) => i * 10)
+    expect(model.faces.map((f) => f.value).sort((a, b) => a - b)).toEqual(values)
+    expect(model.labels.map((l) => l.text).sort()).toEqual(
+      values.map((v) => String(v).padStart(2, '0')),
+    )
+  })
+
+  it('prints on each face the value that is read from it', () => {
+    for (const face of model.faces) {
+      const label = model.labels.find((l) => l.normal.dot(face.direction) > 0.999)
+      expect(Number(label?.text)).toBe(face.value)
+      const rotation = new THREE.Quaternion().setFromUnitVectors(face.direction, UP)
+      expect(readTopFace('d10tens', rotation).value).toBe(face.value)
+    }
+  })
+
+  it('leaves the normal W10 unchanged', () => {
+    expect(Math.max(...dieModel('d10').faces.map((f) => f.value))).toBe(10)
+    expect(dieModel('d10').labels.every((l) => l.text === undefined)).toBe(true)
+  })
+})

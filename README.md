@@ -4,7 +4,7 @@ A dice roller for **DSA 5 (Das Schwarze Auge)** with physically simulated 3D dic
 desktop app (Tauri) and in the browser. The UI is German.
 
 - **Würfelproben:** Eigenschaftsprobe, Talentprobe and Kampfprobe (incl. dual wielding and damage)
-- **Freies Würfeln:** 1–6 dice from W4 to W20, W20 optionally checked against attributes
+- **Freies Würfeln:** 1–6 dice from W4 to W20 (W20 optionally checked against attributes), or 1–3 W100
 - **Manuelle Eingabe:** evaluate a talent check rolled with real dice
 - **Charakterwerte:** characters with attributes, 59 talents and weapons; JSON export/import
 
@@ -33,6 +33,9 @@ npm run tauri build  # desktop installers
 folder on any web host: upload the contents of `dist/`. Every GitHub release also contains it as
 `PDTP-web.zip`. Characters are stored in the browser; use export/import to move them between the
 desktop app and the website.
+
+https://pyditn-web.de/dice/ runs a pinned release of that zip with its own colours on top: it overrides
+the CSS variables in [src/assets/main.css](src/assets/main.css), so renaming those breaks its theme.
 
 ## Project layout
 

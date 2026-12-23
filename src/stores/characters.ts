@@ -11,6 +11,7 @@ import {
   type Weapon,
 } from '@/domain/character'
 import { saveCharacters } from '@/persistence/storage'
+import { requestPersistentStorage } from '@/platform/storage'
 import { getInitialState } from './persisted'
 
 export const useCharacterStore = defineStore('characters', () => {
@@ -40,6 +41,7 @@ export const useCharacterStore = defineStore('characters', () => {
     const character = createCharacter()
     characters.value.push(character)
     activeCharacterId.value = character.id
+    void requestPersistentStorage()
     return character
   }
 
@@ -54,6 +56,7 @@ export const useCharacterStore = defineStore('characters', () => {
     if (imported.length === 0) return
     characters.value.push(...imported)
     activeCharacterId.value = imported[0]!.id
+    void requestPersistentStorage()
   }
 
   function setInfo(field: keyof CharacterInfo, value: string) {

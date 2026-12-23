@@ -7,11 +7,20 @@
   --surface-strong: #1a1a1a;
   --control: #333;
   --control-hover: #444;
+  --popover: #222;
+  --divider: #333;
+  --tab: rgba(51, 51, 51, 0.8);
+  --tab-hover: rgba(68, 68, 68, 0.8);
+  --tab-active: #000;
   --border: #444;
   --text: #fff;
   --muted: #999;
   --accent: #42b983;
+  /* Buttons and selected options, separate from accent-coloured text. */
+  --accent-fill: #42b983;
   --accent-hover: #3aa876;
+  --accent-soft: rgba(66, 185, 131, 0.12);
+  --success: #42b983;
   --danger: #ff6b6b;
   --danger-strong: #c0392b;
   --success-bg: #1a472a;
@@ -102,8 +111,8 @@ button:disabled {
 }
 
 button.primary {
-  background: var(--accent);
-  border-color: var(--accent);
+  background: var(--accent-fill);
+  border-color: var(--accent-fill);
   font-weight: 600;
 }
 

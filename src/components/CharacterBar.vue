@@ -93,7 +93,7 @@ select {
   top: calc(100% + 0.5rem);
   left: 0;
   width: min(22rem, calc(100vw - 2rem));
-  background: #222;
+  background: var(--popover);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
 }
 

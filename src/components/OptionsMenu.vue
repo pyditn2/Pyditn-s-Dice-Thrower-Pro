@@ -140,7 +140,7 @@ const d6Colors = [
   width: min(20rem, calc(100vw - 2rem));
   max-height: calc(100vh - 5rem);
   overflow-y: auto;
-  background: #222;
+  background: var(--popover);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
   text-align: left;
 }
@@ -148,7 +148,7 @@ const d6Colors = [
 section,
 details {
   padding: 0.5rem 0;
-  border-bottom: 1px solid #333;
+  border-bottom: 1px solid var(--divider);
 }
 
 details:last-child {
@@ -189,8 +189,8 @@ details[open] summary::after {
 }
 
 .segmented button.active {
-  background: var(--accent);
-  border-color: var(--accent);
+  background: var(--accent-fill);
+  border-color: var(--accent-fill);
 }
 
 .check {

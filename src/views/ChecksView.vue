@@ -456,12 +456,12 @@ const signed = (n: number) => (n > 0 ? `+${n}` : String(n))
 }
 
 .segmented button.active {
-  background: var(--accent);
-  border-color: var(--accent);
+  background: var(--accent-fill);
+  border-color: var(--accent-fill);
 }
 
 .weapon {
-  border: 1px solid #333;
+  border: 1px solid var(--divider);
   border-radius: var(--radius);
   padding: 0.75rem;
   margin: 0;

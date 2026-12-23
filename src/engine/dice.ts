@@ -10,6 +10,8 @@ export interface DieFace {
 
 interface LabelSpec {
   value: number
+  /** What is printed on the die, if not simply the value. */
+  text?: string
   position: THREE.Vector3
   normal: THREE.Vector3
   /** Direction the top of the number points to, in the face plane. */
@@ -179,6 +181,21 @@ function buildD4(): DieModel {
   }
 }
 
+/** The W10 with its values 1 … 9, 10 replaced by 10 … 90, 00. */
+function buildD10Tens(): DieModel {
+  const d10 = build('d10')
+  const tens = (value: number) => (value % 10) * 10
+  return {
+    ...d10,
+    faces: d10.faces.map((f) => ({ ...f, value: tens(f.value) })),
+    labels: d10.labels.map((l) => ({
+      ...l,
+      value: tens(l.value),
+      text: String(tens(l.value)).padStart(2, '0'),
+    })),
+  }
+}
+
 function build(type: DieType): DieModel {
   switch (type) {
     case 'd4':
@@ -195,6 +212,8 @@ function build(type: DieType): DieModel {
         )
         return tip.clone().sub(p.center).projectOnPlane(p.normal).normalize()
       })
+    case 'd10tens':
+      return buildD10Tens()
     case 'd12':
       return faceNumbered(new THREE.DodecahedronGeometry(1), numberOpposite, 0.6)
     case 'd20':
@@ -219,8 +238,8 @@ const labelTextures = new Map<string, THREE.CanvasTexture>()
 const labelGeometries = new Map<number, THREE.PlaneGeometry>()
 
 /** Engraved-looking number on a transparent background, optionally underlined (6/9). */
-function labelTexture(value: number, underline: boolean): THREE.CanvasTexture {
-  const key = `${value}${underline ? '_' : ''}`
+function labelTexture(text: string, underline: boolean): THREE.CanvasTexture {
+  const key = `${text}${underline ? '_' : ''}`
   const cached = labelTextures.get(key)
   if (cached) return cached
 
@@ -228,7 +247,6 @@ function labelTexture(value: number, underline: boolean): THREE.CanvasTexture {
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = size
   const ctx = canvas.getContext('2d')!
-  const text = String(value)
   const center = size / 2
   let fontSize = Math.floor(size * 0.6)
   ctx.font = `bold ${fontSize}px Arial, Helvetica, sans-serif`
@@ -266,7 +284,7 @@ function labelMesh(label: LabelSpec, underline: boolean): THREE.Mesh {
     labelGeometries.set(label.size, geometry)
   }
   const material = new THREE.MeshPhongMaterial({
-    map: labelTexture(label.value, underline),
+    map: labelTexture(label.text ?? String(label.value), underline),
     transparent: true,
     depthWrite: false,
     shininess: 0,

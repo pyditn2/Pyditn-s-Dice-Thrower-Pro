@@ -18,10 +18,12 @@ import {
   parseCharacterImport,
 } from '@/persistence/exchange'
 import { openTextFile, saveTextFile } from '@/platform/files'
+import { isStoredInBrowser } from '@/platform/storage'
 import { useCharacterStore } from '@/stores/characters'
 
 const store = useCharacterStore()
 const character = computed(() => store.active)
+const storedInBrowser = isStoredInBrowser()
 const message = ref<{ text: string; error?: boolean } | null>(null)
 
 const infoFields: { key: keyof CharacterInfo; label: string }[] = [
@@ -94,6 +96,10 @@ async function importFile() {
       <button @click="importFile">Importieren…</button>
       <p v-if="message" :class="['message', { error: message.error }]" role="status">
         {{ message.text }}
+      </p>
+      <p v-if="storedInBrowser" class="storage-hint">
+        Charaktere werden nur in diesem Browser gespeichert. Manche Browser löschen solche Daten,
+        wenn die Seite länger nicht besucht wird – exportieren Sie Ihre Charaktere als Sicherung.
       </p>
     </div>
 
@@ -189,6 +195,14 @@ async function importFile() {
 
 .message.error {
   color: var(--danger);
+}
+
+.storage-hint {
+  flex-basis: 100%;
+  max-width: 44rem;
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.85rem;
 }
 
 .empty {

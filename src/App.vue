@@ -65,13 +65,13 @@ function importMessage(): string {
   gap: 0.5rem 1rem;
   padding: 0 3.5rem 0.5rem;
   margin-bottom: 1rem;
-  border-bottom: 1px solid #333;
+  border-bottom: 1px solid var(--divider);
 }
 
 .tab {
   padding: 0.5rem 1rem;
   border-radius: var(--radius);
-  background: rgba(51, 51, 51, 0.8);
+  background: var(--tab);
   color: var(--text);
   text-decoration: none;
   font-size: 1.05rem;
@@ -79,11 +79,11 @@ function importMessage(): string {
 }
 
 .tab:hover {
-  background: rgba(68, 68, 68, 0.8);
+  background: var(--tab-hover);
 }
 
 .tab.router-link-exact-active {
-  background: #000;
+  background: var(--tab-active);
   border-bottom-color: var(--accent);
   font-weight: bold;
 }
@@ -98,7 +98,7 @@ function importMessage(): string {
   padding: 0.6rem 0.9rem;
   border: 1px solid var(--accent);
   border-radius: var(--radius);
-  background: rgba(66, 185, 131, 0.12);
+  background: var(--accent-soft);
   text-align: left;
 }
 

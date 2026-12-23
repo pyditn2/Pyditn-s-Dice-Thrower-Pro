@@ -9,25 +9,33 @@ import {
   isAttributeId,
   type AttributeId,
 } from '@/domain/attributes'
-import { DIE_SIDES, type DieSides } from '@/domain/dice'
+import {
+  FREE_ROLL_SIDES,
+  percentileRolls,
+  type FreeRollSides,
+  type PercentileRoll,
+} from '@/domain/dice'
 import { critLabel, singleCheck, type SingleCheckResult } from '@/domain/rules'
-import { EngineBusyError, dieTypeFor } from '@/engine'
+import { EngineBusyError, dieTypeFor, type DieSpec } from '@/engine'
 import { useCharacterStore } from '@/stores/characters'
 import { useSettingsStore } from '@/stores/settings'
 
+/** More dice than this don't fit next to each other when thrown into the bowl. */
 const MAX_DICE = 6
 
 const characters = useCharacterStore()
 const settingsStore = useSettingsStore()
 const { roll, rolling, resetCameras } = useDiceEngine()
 
-const sides = ref<DieSides>(20)
+const sides = ref<FreeRollSides>(20)
 const count = ref(1)
 /** Attribute per W20 ('' = none). */
 const attributes = ref<string[]>([''])
 
 interface DieResult {
   value: number
+  /** The two dice behind a W100. */
+  percentile: PercentileRoll | null
   attribute: AttributeId | null
   attributeValue: number | null
   check: SingleCheckResult | null
@@ -36,9 +44,17 @@ const results = ref<DieResult[] | null>(null)
 const rolledLabels = ref<string[] | null>(null)
 
 const character = computed(() => characters.active)
-const diceCount = computed(() => Math.min(MAX_DICE, Math.max(1, Math.trunc(count.value) || 1)))
+/** A W100 takes two dice. */
+const maxCount = computed(() => (sides.value === 100 ? MAX_DICE / 2 : MAX_DICE))
+const diceCount = computed(() =>
+  Math.min(maxCount.value, Math.max(1, Math.trunc(count.value) || 1)),
+)
 const dieLabel = computed(() => `W${sides.value}`)
 const total = computed(() => results.value?.reduce((sum, r) => sum + r.value, 0) ?? 0)
+
+watch(maxCount, (max) => {
+  if (count.value > max) count.value = max
+})
 
 watch(diceCount, (n) => {
   attributes.value = Array.from({ length: n }, (_, i) => attributes.value[i] ?? '')
@@ -54,23 +70,37 @@ function labelFor(index: number): string {
   return a ? `${a} (${character.value!.attributes[a]})` : dieLabel.value
 }
 
+/** Captions under the views once rolled: one per die, so two per W100. */
+function viewLabels(n: number): string[] {
+  if (sides.value !== 100) return Array.from({ length: n }, (_, i) => labelFor(i))
+  return Array.from({ length: n }, (_, i) => {
+    const prefix = n > 1 ? `Würfel ${i + 1} · ` : ''
+    return [`${prefix}Zehner`, `${prefix}Einer`]
+  }).flat()
+}
+
 const labels = computed(
   () => rolledLabels.value ?? Array.from({ length: diceCount.value }, (_, i) => labelFor(i)),
 )
 
 async function performRoll() {
   const n = diceCount.value
-  const type = dieTypeFor(sides.value)
+  const rolledSides = sides.value
   // W20 use the attribute colours (MU when none is chosen), all other dice the damage colour.
-  const dice = Array.from({ length: n }, (_, i) => ({
-    type,
-    color:
-      type === 'd20'
-        ? settingsStore.attributeColor(attributeFor(i) ?? 'MU')
-        : settingsStore.settings.diceColors.damage,
-  }))
+  const { damage } = settingsStore.settings.diceColors
+  const dice = Array.from({ length: n }, (_, i): DieSpec[] => {
+    if (rolledSides === 100) {
+      return [
+        { type: 'd10tens', color: damage },
+        { type: 'd10', color: damage },
+      ]
+    }
+    const color =
+      rolledSides === 20 ? settingsStore.attributeColor(attributeFor(i) ?? 'MU') : damage
+    return [{ type: dieTypeFor(rolledSides), color }]
+  }).flat()
   const chosen = Array.from({ length: n }, (_, i) => attributeFor(i))
-  rolledLabels.value = Array.from({ length: n }, (_, i) => labelFor(i))
+  rolledLabels.value = viewLabels(n)
   let values: number[]
   try {
     values = await roll(dice)
@@ -78,11 +108,22 @@ async function performRoll() {
     if (e instanceof EngineBusyError) return
     throw e
   }
+  if (rolledSides === 100) {
+    results.value = percentileRolls(values).map((percentile) => ({
+      value: percentile.value,
+      percentile,
+      attribute: null,
+      attributeValue: null,
+      check: null,
+    }))
+    return
+  }
   results.value = values.map((value, i) => {
     const attribute = chosen[i] ?? null
     const attributeValue = attribute ? (character.value?.attributes[attribute] ?? null) : null
     return {
       value,
+      percentile: null,
       attribute,
       attributeValue,
       check: attribute && attributeValue !== null ? singleCheck(value, attributeValue) : null,
@@ -100,7 +141,7 @@ async function performRoll() {
       <div class="row">
         <div class="segmented" role="group" aria-label="Würfelart">
           <button
-            v-for="option in DIE_SIDES"
+            v-for="option in FREE_ROLL_SIDES"
             :key="option"
             :class="{ active: sides === option }"
             :aria-pressed="sides === option"
@@ -111,7 +152,7 @@ async function performRoll() {
         </div>
         <label class="field">
           <span>Anzahl</span>
-          <input v-model.number="count" type="number" min="1" :max="MAX_DICE" />
+          <input v-model.number="count" type="number" min="1" :max="maxCount" />
         </label>
       </div>
 
@@ -145,7 +186,12 @@ async function performRoll() {
       <h3>Ergebnis</h3>
       <ul>
         <li v-for="(r, i) in results" :key="i">
-          <span class="value">Würfel {{ i + 1 }}: {{ r.value }}</span>
+          <span class="value">
+            Würfel {{ i + 1 }}: {{ r.value }}
+            <small v-if="r.percentile">
+              ({{ String(r.percentile.tens).padStart(2, '0') }} + {{ r.percentile.ones }})
+            </small>
+          </span>
           <span v-if="r.check" :class="['check', r.check.success ? 'success' : 'failure']">
             {{ r.attribute }} ({{ r.attributeValue }}):
             {{ r.check.success ? 'Erfolg' : 'Misserfolg' }}
@@ -185,12 +231,14 @@ async function performRoll() {
 
 .segmented {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   gap: 0.4rem;
 }
 
 .segmented button.active {
-  background: var(--accent);
-  border-color: var(--accent);
+  background: var(--accent-fill);
+  border-color: var(--accent-fill);
 }
 
 .field span {
@@ -253,6 +301,10 @@ li {
   font-size: 1.1rem;
 }
 
+.value small {
+  color: var(--muted);
+}
+
 .check {
   font-size: 0.9rem;
   padding: 0.2rem;
@@ -260,7 +312,7 @@ li {
 }
 
 .check.success {
-  color: var(--accent);
+  color: var(--success);
   background: rgba(66, 185, 131, 0.1);
 }
 
@@ -278,7 +330,7 @@ li {
 .total {
   margin: 0.75rem 0 0;
   padding-top: 0.5rem;
-  border-top: 1px solid #333;
+  border-top: 1px solid var(--divider);
   font-size: 1.1rem;
 }
 </style>
