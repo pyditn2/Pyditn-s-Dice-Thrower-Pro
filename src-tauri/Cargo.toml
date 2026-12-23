@@ -1,6 +1,6 @@
 [package]
 name = "pdtp"
-version = "2.0.0"
+version = "2.0.1"
 description = "Pyditn's Dice Thrower Pro – 3D dice roller for DSA 5"
 authors = ["pyditn"]
 license = ""
