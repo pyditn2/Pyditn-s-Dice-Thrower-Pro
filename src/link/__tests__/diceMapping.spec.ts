@@ -177,6 +177,15 @@ describe('segments', () => {
     expect(segmentLabels(result.plan.segments[0]!)).toEqual(['MU (14)', 'GE (12)'])
   })
 
+  it('captions both dice of a W100, so the dice after it keep their own caption', () => {
+    const result = planThrows([die(100), die(12)], () => '#fff')
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    const segment = result.plan.segments[0]!
+    expect(segmentLabels(segment)).toEqual(['W100 · Zehner', 'W100 · Einer', 'W12'])
+    expect(segmentLabels(segment)).toHaveLength(segmentSpecs(segment).length)
+  })
+
   it('reports physical sides and counts', () => {
     const single: PhysicalDie = { kind: 'single', type: 'd6', sides: 6, wanted: 3 }
     const pair: PhysicalDie = { kind: 'pair', wanted: 100 }

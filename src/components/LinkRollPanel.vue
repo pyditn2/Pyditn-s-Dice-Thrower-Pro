@@ -77,7 +77,7 @@ const showStage = computed(() => props.phase === 'rolling' || props.phase === 'd
   left: 50%;
   transform: translateX(-50%);
   z-index: 150;
-  width: min(36rem, calc(100vw - 2rem));
+  width: min(46rem, calc(100vw - 2rem));
   max-height: calc(100vh - 6rem);
   overflow-y: auto;
   padding: 0.75rem 1rem 1rem;
@@ -115,6 +115,17 @@ const showStage = computed(() => props.phase === 'rolling' || props.phase === 'd
   font-size: 1.4rem;
   line-height: 1;
   padding: 0 0.25rem;
+}
+
+/* All dice of a check side by side, so nobody has to scroll for the third one or the result. */
+.link-roll :deep(.views:not([data-count='1'])) {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.link-roll :deep(.views[data-count='2']) {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 .hint {

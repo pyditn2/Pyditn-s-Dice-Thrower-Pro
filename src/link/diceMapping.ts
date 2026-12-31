@@ -120,9 +120,11 @@ export function mapSegmentFaces(segment: ThrowSegment, faces: number[]): number[
   return values
 }
 
-/** Captions of a segment's dice, for the panel. */
+/** Captions of a segment's physical dice, for the panel: two for a W100 pair. */
 export function segmentLabels(segment: ThrowSegment): string[] {
-  return segment.dice.map((planned) => planned.die.label)
+  return segment.dice.flatMap(({ die, physical }) =>
+    physical.kind === 'pair' ? [`${die.label} · Zehner`, `${die.label} · Einer`] : [die.label],
+  )
 }
 
 /** Dice colour by role: attribute like a talent check, combat, damage, free like Freies Würfeln. */
