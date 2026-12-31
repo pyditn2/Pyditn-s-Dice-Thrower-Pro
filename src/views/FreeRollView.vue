@@ -18,6 +18,7 @@ import {
 import { critLabel, singleCheck, type SingleCheckResult } from '@/domain/rules'
 import { EngineBusyError, dieTypeFor, type DieSpec } from '@/engine'
 import { useCharacterStore } from '@/stores/characters'
+import { useLinkStore } from '@/stores/link'
 import { useSettingsStore } from '@/stores/settings'
 
 /** More dice than this don't fit next to each other when thrown into the bowl. */
@@ -25,6 +26,7 @@ const MAX_DICE = 6
 
 const characters = useCharacterStore()
 const settingsStore = useSettingsStore()
+const link = useLinkStore()
 const { roll, rolling, resetCameras } = useDiceEngine()
 
 const sides = ref<FreeRollSides>(20)
@@ -59,6 +61,18 @@ watch(maxCount, (max) => {
 watch(diceCount, (n) => {
   attributes.value = Array.from({ length: n }, (_, i) => attributes.value[i] ?? '')
 })
+
+// The link's dice lie in the bowl now: the old result and captions no longer fit,
+// so clear them as if a new roll had started.
+watch(
+  () => link.panelRollingId,
+  (id, oldId) => {
+    if (id && id !== oldId) {
+      results.value = null
+      rolledLabels.value = null
+    }
+  },
+)
 
 function attributeFor(index: number): AttributeId | null {
   const a = attributes.value[index]

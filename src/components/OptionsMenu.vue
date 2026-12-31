@@ -5,6 +5,7 @@ import { ATTRIBUTE_IDS, ATTRIBUTE_NAMES } from '@/domain/attributes'
 import { useClickOutside } from '@/composables/useClickOutside'
 import type { SimSpeed } from '@/persistence/schema'
 import { useSettingsStore } from '@/stores/settings'
+import LinkOptions from './LinkOptions.vue'
 
 const store = useSettingsStore()
 const { settings } = store
@@ -56,6 +57,10 @@ const d6Colors = [
             <input v-model="settings.muted" type="checkbox" />
             Ton aus
           </label>
+        </section>
+
+        <section>
+          <LinkOptions />
         </section>
 
         <details>

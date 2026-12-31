@@ -1,14 +1,22 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 
 import AnimatedBackground from '@/background/AnimatedBackground.vue'
 import CharacterBar from '@/components/CharacterBar.vue'
+import LinkQuestionDialog from '@/components/LinkQuestionDialog.vue'
+import LinkRollPanel from '@/components/LinkRollPanel.vue'
 import OptionsMenu from '@/components/OptionsMenu.vue'
 import { startDiceEngine } from '@/composables/useDiceEngine'
+import { useTitleMark } from '@/composables/useTitleMark'
 import { TABS } from '@/router'
+import { useLinkStore } from '@/stores/link'
 import { getInitialState } from '@/stores/persisted'
 
 startDiceEngine()
+
+const link = useLinkStore()
+link.init()
+useTitleMark(computed(() => link.pairingQuestion !== null || link.panel !== null))
 
 const importReport = ref(getInitialState().importReport)
 
@@ -31,12 +39,39 @@ function importMessage(): string {
   <AnimatedBackground />
   <OptionsMenu />
 
+  <LinkRollPanel
+    v-if="link.panel"
+    :roll-id="link.panel.roll.id"
+    :title="link.panel.roll.title"
+    :subtitle="link.panel.roll.subtitle"
+    :labels="link.panelLabels"
+    :phase="link.panel.phase"
+    :values="link.panel.values"
+    :outcome="link.panel.outcome"
+    :error="link.panel.error"
+    @close="link.closePanel()"
+  />
+  <LinkQuestionDialog
+    v-if="link.pairingQuestion"
+    :server="link.pairingQuestion.server"
+    :error="link.connectError"
+    @connect="link.acceptQuestion()"
+    @decline="link.declineQuestion()"
+  />
+
   <div class="app">
     <nav class="tabs" aria-label="Bereiche">
       <RouterLink v-for="tab in TABS" :key="tab.path" :to="tab.path" class="tab">
         {{ tab.title }}
       </RouterLink>
     </nav>
+
+    <div v-if="link.handedOver" class="notice" role="status">
+      <span>
+        Die Verbindung wird von einem anderen PDTP-Fenster übernommen. Du kannst dieses Fenster
+        schließen.
+      </span>
+    </div>
 
     <div v-if="importReport" class="notice" role="status">
       <span>{{ importMessage() }}</span>

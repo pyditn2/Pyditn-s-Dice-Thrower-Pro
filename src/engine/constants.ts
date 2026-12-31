@@ -50,6 +50,11 @@ export const THROW = {
   maxAngularVelocity: 15,
 } as const
 
+export const FINISH_NOW = {
+  /** Upper bound of physics steps in DiceSimulation.finishNow (30 simulated seconds). */
+  maxSteps: 30 * 120,
+} as const
+
 export const TABLE_MODEL = {
   url: 'models/table.glb',
   position: [0, -35.8, 0],

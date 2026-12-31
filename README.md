@@ -37,6 +37,20 @@ desktop app and the website.
 https://pyditn-web.de/dice/ runs a pinned release of that zip with its own colours on top: it overrides
 the CSS variables in [src/assets/main.css](src/assets/main.css), so renaming those breaks its theme.
 
+## Session Helper link
+
+PDTP can pair with a running DSA Session Helper; the contract is
+[docs/session-helper-link.md](docs/session-helper-link.md). Open the pairing link the Session Helper
+shows (`…#/verbinden?server=…&code=…`) – PDTP removes it from the address at once and asks before
+connecting – or paste it under **Optionen → Session Helper**. While connected, rolls from the Session
+Helper are thrown in PDTP's bowl (a panel above the current tab, closing itself after the outcome) and
+the linked hero's values are kept in step: changes made in PDTP are sent back after a short delay,
+changes on the server are merged field by field. The token lives in `sessionStorage`, so a reload
+resumes the link and closing the window ends it. Without a link nothing talks to the network.
+
+Code: `src/link/` (client, pairing over `BroadcastChannel`, dice mapping, hero merge – no Vue),
+`src/stores/link.ts` (orchestration), `LinkRollPanel` / `LinkQuestionDialog` / `LinkOptions`.
+
 ## Project layout
 
 ```
@@ -44,7 +58,8 @@ src/
   domain/       attributes, talent catalog, character model, check rules (pure TS, tested)
   persistence/  versioned save format, import of the old app's data, JSON export/import
   engine/       3D dice: three.js + Rapier physics, cameras, sounds (no Vue)
-  stores/       Pinia stores for characters and settings
+  link/         Session Helper link: client, pairing, dice mapping, hero merge (no Vue)
+  stores/       Pinia stores for characters, settings and the link
   components/   UI building blocks; DiceStage shows the engine's views
   views/        the four tabs
   background/   animated background (Web Worker + OffscreenCanvas)

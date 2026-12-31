@@ -1,4 +1,5 @@
 import './assets/main.css'
+import './link/stripLocation'
 
 import { createApp } from 'vue'
 import { createPinia } from 'pinia'

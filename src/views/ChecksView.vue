@@ -22,6 +22,7 @@ import {
 import { TALENTS, getTalent } from '@/domain/talents'
 import { EngineBusyError, dieTypeFor, type DieSpec } from '@/engine'
 import { useCharacterStore } from '@/stores/characters'
+import { useLinkStore } from '@/stores/link'
 import { useSettingsStore } from '@/stores/settings'
 
 type CheckType = 'attribute' | 'talent' | 'combat'
@@ -42,6 +43,7 @@ type Result =
 
 const characters = useCharacterStore()
 const settingsStore = useSettingsStore()
+const link = useLinkStore()
 const { settings } = settingsStore
 const { roll, rolling, resetCameras } = useDiceEngine()
 
@@ -136,6 +138,15 @@ watch(
   () => {
     resetResults()
     weaponId.value = secondaryWeaponId.value = null
+  },
+)
+
+// The link's dice lie in the bowl now: the old result and captions no longer fit,
+// so clear them as if a new roll had started.
+watch(
+  () => link.panelRollingId,
+  (id, oldId) => {
+    if (id && id !== oldId) resetResults()
   },
 )
 

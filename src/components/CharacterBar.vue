@@ -5,12 +5,19 @@ import throwIcon from '@/assets/icons/wurfsettings.png'
 import { useClickOutside } from '@/composables/useClickOutside'
 import { characterDisplayName } from '@/domain/character'
 import { useCharacterStore } from '@/stores/characters'
+import { useLinkStore } from '@/stores/link'
 import ThrowSettings from './ThrowSettings.vue'
 
 const store = useCharacterStore()
+const link = useLinkStore()
 const throwOpen = ref(false)
 const throwContainer = ref<HTMLElement | null>(null)
 useClickOutside(throwContainer, () => (throwOpen.value = false))
+
+/** Marks the hero of the current link; the other characters stay untouched. */
+function optionLabel(option: { id: string; name: string }): string {
+  return option.id === link.heroId ? `${option.name} (Session Helper)` : option.name
+}
 
 function onSelect(event: Event) {
   store.select((event.target as HTMLSelectElement).value || null)
@@ -48,7 +55,7 @@ function removeActive() {
     <select id="character-select" :value="store.activeCharacterId ?? ''" @change="onSelect">
       <option value="" disabled>Charakter auswählen</option>
       <option v-for="option in store.options" :key="option.id" :value="option.id">
-        {{ option.name }}
+        {{ optionLabel(option) }}
       </option>
     </select>
     <button class="primary" @click="store.create()">Neuer Charakter</button>

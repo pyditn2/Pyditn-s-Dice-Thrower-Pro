@@ -6,6 +6,8 @@ import { useDiceEngine, useEngineViews } from '@/composables/useDiceEngine'
 const props = defineProps<{
   /** Caption under each view, e.g. "MU (14)". */
   labels?: string[]
+  /** View stack layer; higher layers get the engine's views while they exist (link panel: 1). */
+  viewLayer?: number
 }>()
 
 const { engine, loadError, viewCount } = useDiceEngine()
@@ -24,7 +26,7 @@ function syncCanvases() {
   if (list.length !== current.length || list.some((c, i) => c !== current[i])) canvases.value = list
 }
 
-useEngineViews(() => canvases.value)
+useEngineViews(() => canvases.value, { layer: props.viewLayer })
 </script>
 
 <template>

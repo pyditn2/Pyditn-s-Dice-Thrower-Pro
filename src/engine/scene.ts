@@ -1,9 +1,9 @@
-import RAPIER from '@dimforge/rapier3d-compat'
 import * as THREE from 'three'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 
 import { BOWL, TABLE_MODEL } from './constants'
+import { bowlShape } from './simulation'
 
 export function addLights(scene: THREE.Scene): void {
   const main = new THREE.DirectionalLight(0xffffff, 1)
@@ -98,27 +98,16 @@ function feltMaterial(): THREE.MeshStandardMaterial {
   })
 }
 
-/** Hexagonal felt bowl: visible meshes plus one fixed physics body with floor and wall colliders. */
-export function createBowl(scene: THREE.Scene, world: RAPIER.World): void {
-  const corner = (radius: number, i: number) => {
-    const angle = (i * Math.PI) / 3
-    return new THREE.Vector2(radius * Math.cos(angle), radius * Math.sin(angle))
-  }
-  const base = Array.from({ length: 6 }, (_, i) => corner(BOWL.floorRadius, i))
-  const top = Array.from({ length: 6 }, (_, i) => corner(BOWL.topRadius, i))
+/** Hexagonal felt bowl: the visible meshes. The colliders live in `createBowlPhysics`. */
+export function createBowl(scene: THREE.Scene): void {
+  const { base, walls } = bowlShape()
   const felt = feltMaterial()
-  const body = world.createRigidBody(RAPIER.RigidBodyDesc.fixed())
 
   // Floor: a triangle fan around the centre.
-  const floorVertices = [0, 0, 0, ...base.flatMap((v) => [v.x, 0, v.y])]
-  const floorIndices = base.flatMap((_, i) => [0, i + 1, ((i + 1) % 6) + 1])
-  world.createCollider(
-    RAPIER.ColliderDesc.trimesh(new Float32Array(floorVertices), new Uint32Array(floorIndices))
-      .setRestitution(BOWL.floor.restitution)
-      .setFriction(BOWL.floor.friction),
-    body,
+  const floorMesh = new THREE.Mesh(
+    new THREE.ShapeGeometry(new THREE.Shape(base.map((v) => new THREE.Vector2(v.x, v.y)))),
+    felt,
   )
-  const floorMesh = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape(base)), felt)
   floorMesh.rotation.x = -Math.PI / 2
   floorMesh.position.y = -0.001
   floorMesh.receiveShadow = true
@@ -128,23 +117,7 @@ export function createBowl(scene: THREE.Scene, world: RAPIER.World): void {
   const wallMaterial = felt.clone()
   wallMaterial.transparent = true
   wallMaterial.opacity = BOWL.wall.opacity
-  for (let i = 0; i < 6; i++) {
-    const j = (i + 1) % 6
-    const quad = [
-      [base[i]!.x, 0, base[i]!.y],
-      [base[j]!.x, 0, base[j]!.y],
-      [top[i]!.x, BOWL.wallHeight, top[i]!.y],
-      [top[j]!.x, BOWL.wallHeight, top[j]!.y],
-    ] as const
-    const mid = base[i]!.clone().add(base[j]!).normalize().multiplyScalar(BOWL.wallThickness)
-    const hull = new Float32Array(quad.flatMap(([x, y, z]) => [x, y, z, x + mid.x, y, z + mid.y]))
-    world.createCollider(
-      RAPIER.ColliderDesc.convexHull(hull)!
-        .setRestitution(BOWL.wall.restitution)
-        .setFriction(BOWL.wall.friction),
-      body,
-    )
-
+  for (const { quad } of walls) {
     const geometry = new THREE.BufferGeometry()
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(quad.flat(), 3))
     geometry.setIndex([0, 1, 2, 1, 3, 2])
