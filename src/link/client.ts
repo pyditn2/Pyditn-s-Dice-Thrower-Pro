@@ -10,7 +10,10 @@ import {
   normalizeServer,
   parseConnectAnswer,
   parseSnapshot,
+  parseThrowAnswer,
   type LinkSnapshot,
+  type OwnThrow,
+  type ThrowAnswer,
 } from './protocol'
 
 export type LinkStatus = 'idle' | 'connecting' | 'connected' | 'interrupted' | 'ended'
@@ -46,6 +49,8 @@ export interface ClientOptions {
 const STORAGE_KEY = 'pdtp:link'
 const EVENTS_WAIT = 25
 const DEFAULT_RETRY_DELAYS = [1000, 2000, 5000, 10000]
+/** An own throw that cannot be sent for this many tries is old news at the table. */
+const MAX_THROW_TRIES = 4
 
 interface StoredLink {
   server: string
@@ -212,6 +217,28 @@ export class SessionLinkClient {
     return this.postWithRetry('/api/dice-link/app/character', { key, character })
   }
 
+  /**
+   * Posts a throw the user made here. The id lets the server notice a repeated message, so a
+   * retry never shows the throw twice. Null when the link ended.
+   */
+  async postThrow(id: string, heroKey: string | null, own: OwnThrow): Promise<ThrowAnswer | null> {
+    const response = await this.send(
+      '/api/dice-link/app/throws',
+      { id, key: heroKey, ...own },
+      MAX_THROW_TRIES,
+    )
+    if (response === 'ended') return null
+    const body = response && (await safeJson(response))
+    const answer = response?.ok ? parseThrowAnswer(body) : null
+    return (
+      answer ?? {
+        shown: false,
+        text: errorDetail(body) ?? 'Der Wurf kam am Spieltisch nicht an.',
+        tone: 'bad',
+      }
+    )
+  }
+
   private authHeaders(token: string): Record<string, string> {
     return {
       Authorization: `Bearer ${token}`,
@@ -220,6 +247,22 @@ export class SessionLinkClient {
   }
 
   private async postWithRetry(path: string, body: unknown): Promise<PostResult> {
+    const response = await this.send(path, body)
+    if (!response || response === 'ended') return 'ended'
+    if (response.ok) return 'ok'
+    // 409, and 400 and other definite rejections: retrying would not change them.
+    if (response.status !== 409) {
+      console.warn(`Post ${path} wurde mit Status ${response.status} abgelehnt`)
+    }
+    return 'conflict'
+  }
+
+  /** Posts until the server answers with something other than an error of its own; null after `maxTries`. */
+  private async send(
+    path: string,
+    body: unknown,
+    maxTries = Infinity,
+  ): Promise<Response | 'ended' | null> {
     // Server and token belong together and to this link: never retry with those of a later one.
     const server = this.state.server
     const token = this.token
@@ -227,6 +270,7 @@ export class SessionLinkClient {
     let failures = 0
     for (;;) {
       if (this.token !== token) return 'ended'
+      if (failures >= maxTries) return null
       let response: Response
       try {
         response = await this.fetchFn(server + path, {
@@ -244,16 +288,12 @@ export class SessionLinkClient {
         if (this.token === token) this.end(message ?? 'Die Verbindung wurde vom Server beendet.')
         return 'ended'
       }
-      if (response.status === 409) return 'conflict'
-      if (response.ok) return 'ok'
       if (response.status >= 500) {
         failures++
         await sleep(this.retryDelay(failures))
         continue
       }
-      // 400 and other definite rejections: retrying would not change them.
-      console.warn(`Post ${path} wurde mit Status ${response.status} abgelehnt`)
-      return 'conflict'
+      return response
     }
   }
 

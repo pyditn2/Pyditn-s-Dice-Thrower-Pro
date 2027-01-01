@@ -282,3 +282,49 @@ describe('connection', () => {
     expect(waiting.map((w) => w.auth)).toEqual(['Bearer t1'])
   })
 })
+
+describe('own rolls for the table', () => {
+  const throws = () => posts.filter((post) => post.path.endsWith('/throws'))
+
+  async function withHero(patch: Record<string, unknown> = { throws: true }) {
+    const link = await connected()
+    await answer(snapshot(1, { hero: { rev: 'a', key: '3', character: hero() }, ...patch }))
+    return link
+  }
+
+  it('shares checks of the linked hero only, and free rolls once switched on', async () => {
+    const link = await withHero()
+    expect(link.shares('checks', link.heroId)).toBe(true)
+    expect(link.shares('checks', 'somebody')).toBe(false)
+    expect(link.shares('checks', null)).toBe(false)
+    expect(link.shares('freeRolls')).toBe(false)
+  })
+
+  it('sends nothing to a server that does not know own rolls', async () => {
+    const link = await withHero({})
+    expect(link.shares('checks', link.heroId)).toBe(false)
+  })
+
+  it('sends throws one after the other, with the hero and an id each', async () => {
+    const link = await withHero()
+    const attack = link.shareThrow({ kind: 'attack', weapon: 'w', values: [3] })
+    link.shareThrow({ kind: 'damage', weapon: 'w', attack, values: [4] })
+    await settle()
+    expect(throws().map((post) => [post.body.kind, post.body.key])).toEqual([
+      ['attack', '3'],
+      ['damage', '3'],
+    ])
+    expect(throws()[0]!.body.id).toBe(attack)
+    expect(throws()[1]!.body.id).not.toBe(attack)
+  })
+
+  it('forgets table and note when the link is cut', async () => {
+    const link = await withHero()
+    link.shareThrow({ kind: 'free', sides: [6], values: [3] })
+    await settle()
+    expect(link.tableNote).not.toBeNull()
+    await link.disconnect()
+    expect(link.tableNote).toBeNull()
+    expect(link.takesThrows).toBe(false)
+  })
+})

@@ -3,7 +3,7 @@ import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
 
 import { useDiceEngine, waitForEngineIdle } from '@/composables/useDiceEngine'
-import { characterDisplayName, type Character } from '@/domain/character'
+import { characterDisplayName, newId, type Character } from '@/domain/character'
 import { EngineBusyError, getDiceEngine, type DiceEngine } from '@/engine'
 import { SessionLinkClient, type LinkStateInfo } from '@/link/client'
 import {
@@ -29,7 +29,7 @@ import {
   takeLocationRequest,
   type PairingRequest,
 } from '@/link/pairing'
-import type { LinkOutcome, LinkRoll, LinkSnapshot } from '@/link/protocol'
+import type { LinkOutcome, LinkRoll, LinkSnapshot, OwnThrow, ThrowAnswer } from '@/link/protocol'
 import { useCharacterStore } from '@/stores/characters'
 import { useSettingsStore } from '@/stores/settings'
 
@@ -80,6 +80,10 @@ export const useLinkStore = defineStore('link', () => {
   const connectError = ref<string | null>(null)
   const panel = ref<PanelState | null>(null)
   const heroId = ref<string | null>(null)
+  /** The connected server takes the user's own rolls. */
+  const takesThrows = ref(false)
+  /** What became of the user's last own roll at the table. */
+  const tableNote = ref<ThrowAnswer | null>(null)
 
   const heroName = computed(() => {
     const character = characters.characters.find((c) => c.id === heroId.value)
@@ -109,6 +113,7 @@ export const useLinkStore = defineStore('link', () => {
         if (info.status === 'ended') {
           closePanel(true)
           resetHeroSync()
+          resetTable()
         }
       },
     },
@@ -180,6 +185,7 @@ export const useLinkStore = defineStore('link', () => {
     }
     pairingQuestion.value = null
     closePanel(true)
+    resetTable()
     deletedIds.clear()
     seenReset = 0
     resetHeroSync()
@@ -208,12 +214,14 @@ export const useLinkStore = defineStore('link', () => {
   async function disconnect(): Promise<void> {
     closePanel(true)
     resetHeroSync()
+    resetTable()
     await client.disconnect()
   }
 
   // --- rolls -----------------------------------------------------------------------------------------
 
   function handleSnapshot(snapshot: LinkSnapshot): void {
+    takesThrows.value = snapshot.throws
     handleRoll(snapshot)
     handleHero(snapshot)
   }
@@ -387,6 +395,42 @@ export const useLinkStore = defineStore('link', () => {
     panel.value = null
   }
 
+  // --- own rolls, shown at the table -------------------------------------------------------------------
+
+  /** Sent one after the other: damage must not arrive before its attack. */
+  let sending: Promise<void> = Promise.resolve()
+  let noteFor: string | null = null
+
+  function resetTable(): void {
+    takesThrows.value = false
+    clearTableNote()
+  }
+
+  function clearTableNote(): void {
+    tableNote.value = null
+    noteFor = null
+  }
+
+  /** Whether the user's checks with this character, or free rolls, go to the table right now. */
+  function shares(what: 'checks' | 'freeRolls', characterId: string | null = null): boolean {
+    if (!takesThrows.value || !settingsStore.settings.share[what]) return false
+    return what === 'freeRolls' || (characterId !== null && characterId === heroId.value)
+  }
+
+  /** Sends a roll the user made here. Returns its id, for the damage that may follow. */
+  function shareThrow(own: OwnThrow): string {
+    const id = newId()
+    const key = heroKey
+    noteFor = id
+    tableNote.value = null
+    sending = sending.then(async () => {
+      const answer = await client.postThrow(id, key, own)
+      // A later roll has its own note.
+      if (answer && noteFor === id) tableNote.value = answer
+    })
+    return id
+  }
+
   // --- hero ------------------------------------------------------------------------------------------
 
   function resetHeroSync(): void {
@@ -493,6 +537,11 @@ export const useLinkStore = defineStore('link', () => {
     panelRollingId,
     heroId,
     heroName,
+    takesThrows,
+    tableNote,
+    shares,
+    shareThrow,
+    clearTableNote,
     init,
     connect,
     connectFromInput,

@@ -53,6 +53,30 @@ export interface LinkSnapshot {
   outcome: LinkOutcome | null
   reset: number
   hero: LinkHero | null
+  /** The server takes rolls made here on the user's own account (older ones don't). */
+  throws: boolean
+}
+
+/** Dice the user threw here, without the Session Helper asking for them. */
+export interface OwnThrow {
+  kind: 'attribute' | 'talent' | 'attack' | 'damage' | 'critical' | 'free'
+  values: number[]
+  /** On the check; for damage on the TP. */
+  modifier?: number
+  attribute?: AttributeId
+  talent?: string
+  weapon?: string
+  /** Id of the attack this damage belongs to. */
+  attack?: string
+  /** Sides per die, for free rolls. */
+  sides?: number[]
+}
+
+/** What became of an own throw at the table. */
+export interface ThrowAnswer {
+  shown: boolean
+  text: string
+  tone: OutcomeTone
 }
 
 export interface ConnectAnswer {
@@ -131,7 +155,23 @@ export function parseSnapshot(raw: unknown): LinkSnapshot | null {
     hero = { rev, key, character }
   }
 
-  return { version, roll, outcome, reset: Math.max(0, asInt(raw.reset, 0)), hero }
+  return {
+    version,
+    roll,
+    outcome,
+    reset: Math.max(0, asInt(raw.reset, 0)),
+    hero,
+    throws: raw.throws === true,
+  }
+}
+
+export function parseThrowAnswer(raw: unknown): ThrowAnswer | null {
+  if (!isObject(raw) || typeof raw.shown !== 'boolean') return null
+  return {
+    shown: raw.shown,
+    text: cut(asString(raw.text)),
+    tone: oneOf(asString(raw.tone), OUTCOME_TONES, 'neutral'),
+  }
 }
 
 export function parseConnectAnswer(raw: unknown): ConnectAnswer | null {

@@ -381,6 +381,73 @@ describe('posting the hero', () => {
   })
 })
 
+describe('posting own throws', () => {
+  const OWN = { kind: 'attribute', attribute: 'MU', values: [7] } as const
+
+  async function linked(answer: () => Response | Promise<Response>) {
+    const posted: Record<string, unknown>[] = []
+    const { fetchFn } = makeFetch((url, init) => {
+      if (url.endsWith('/connect')) {
+        return jsonResponse(200, { token: 't', user: 'Kim', server: 'Helper' })
+      }
+      if (url.endsWith('/throws')) {
+        posted.push(JSON.parse(String(init?.body)) as Record<string, unknown>)
+        return answer()
+      }
+      return new Promise<Response>(() => {})
+    })
+    const states: LinkStateInfo[] = []
+    const client = new SessionLinkClient({
+      fetchFn,
+      storage: memoryStorage(),
+      hooks: { onSnapshot: () => {}, onState: (state) => states.push(state) },
+      retryDelays: [0],
+    })
+    await client.connect('https://helper.example', 'ABCD2345')
+    return { client, posted, states }
+  }
+
+  it('sends id, hero and dice and returns what became of it', async () => {
+    const { client, posted } = await linked(() =>
+      jsonResponse(200, { shown: true, text: 'Gelungen (7 gegen 12)', tone: 'good' }),
+    )
+    expect(await client.postThrow('throw-01', '3', { ...OWN, values: [7] })).toEqual({
+      shown: true,
+      text: 'Gelungen (7 gegen 12)',
+      tone: 'good',
+    })
+    expect(posted).toEqual([
+      { id: 'throw-01', key: '3', kind: 'attribute', attribute: 'MU', values: [7] },
+    ])
+  })
+
+  it('repeats the same id on network trouble, but not forever', async () => {
+    const { client, posted } = await linked(() => Promise.reject(new TypeError('offline')))
+    const pending = client.postThrow('throw-01', '3', { ...OWN, values: [7] })
+    await vi.advanceTimersByTimeAsync(100)
+    const answer = await pending
+    expect(answer).toMatchObject({ shown: false, tone: 'bad' })
+    expect(posted).toHaveLength(4)
+    expect(new Set(posted.map((body) => body.id))).toEqual(new Set(['throw-01']))
+  })
+
+  it('shows the reason when the server refuses', async () => {
+    const { client, posted } = await linked(() => jsonResponse(400, { detail: 'Unbekannt.' }))
+    expect(await client.postThrow('throw-01', '3', { ...OWN, values: [7] })).toEqual({
+      shown: false,
+      text: 'Unbekannt.',
+      tone: 'bad',
+    })
+    expect(posted).toHaveLength(1)
+  })
+
+  it('ends the link on 401', async () => {
+    const { client, states } = await linked(() => jsonResponse(401, { detail: 'Beendet.' }))
+    expect(await client.postThrow('throw-01', '3', { ...OWN, values: [7] })).toBeNull()
+    expect(states[states.length - 1]).toMatchObject({ status: 'ended', message: 'Beendet.' })
+  })
+})
+
 describe('resume and disconnect', () => {
   it('resumes a link whose token survived a reload', async () => {
     const events: ReturnType<typeof deferred<Response>>[] = []

@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 
 import DiceStage from '@/components/DiceStage.vue'
+import TableShare from '@/components/TableShare.vue'
 import { useDiceEngine } from '@/composables/useDiceEngine'
 import {
   ATTRIBUTE_IDS,
@@ -70,6 +71,7 @@ watch(
     if (id && id !== oldId) {
       results.value = null
       rolledLabels.value = null
+      link.clearTableNote()
     }
   },
 )
@@ -130,6 +132,7 @@ async function performRoll() {
       attributeValue: null,
       check: null,
     }))
+    share(results.value, rolledSides)
     return
   }
   results.value = values.map((value, i) => {
@@ -142,6 +145,16 @@ async function performRoll() {
       attributeValue,
       check: attribute && attributeValue !== null ? singleCheck(value, attributeValue) : null,
     }
+  })
+  share(results.value, rolledSides)
+}
+
+function share(rolled: DieResult[], rolledSides: number) {
+  if (!link.shares('freeRolls')) return
+  link.shareThrow({
+    kind: 'free',
+    sides: rolled.map(() => rolledSides),
+    values: rolled.map((die) => die.value),
   })
 }
 </script>
@@ -194,6 +207,7 @@ async function performRoll() {
           🎲
         </button>
       </div>
+      <TableShare what="freeRolls" />
     </div>
 
     <section v-if="results" class="result" aria-live="polite">

@@ -47,6 +47,8 @@ export interface Settings {
   throw: ThrowSettings
   simSpeed: SimSpeed
   muted: boolean
+  /** What a connected Session Helper gets to see of the rolls made here. */
+  share: { checks: boolean; freeRolls: boolean }
   background: { animated: boolean; icosahedronColor: string; cubeColor: string }
 }
 
@@ -82,6 +84,7 @@ export function defaultSettings(): Settings {
     throw: { angle: 0, distance: 10, strength: 15 },
     simSpeed: 1,
     muted: false,
+    share: { checks: true, freeRolls: false },
     background: { animated: false, icosahedronColor: '#258141', cubeColor: '#331127' },
   }
 }
@@ -193,6 +196,7 @@ export function normalizeSettings(raw: unknown): Settings {
   const attributeColors = isObject(colors.attribute) ? colors.attribute : {}
   const throwRaw = isObject(s.throw) ? s.throw : {}
   const bg = isObject(s.background) ? s.background : {}
+  const share = isObject(s.share) ? s.share : {}
   const speed = asInt(s.simSpeed, 1)
   return {
     diceColors: {
@@ -226,6 +230,10 @@ export function normalizeSettings(raw: unknown): Settings {
     },
     simSpeed: speed === 2 || speed === 3 ? speed : 1,
     muted: typeof s.muted === 'boolean' ? s.muted : d.muted,
+    share: {
+      checks: typeof share.checks === 'boolean' ? share.checks : d.share.checks,
+      freeRolls: typeof share.freeRolls === 'boolean' ? share.freeRolls : d.share.freeRolls,
+    },
     background: {
       animated: typeof bg.animated === 'boolean' ? bg.animated : d.background.animated,
       icosahedronColor: asColor(bg.icosahedronColor, d.background.icosahedronColor),

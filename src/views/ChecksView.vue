@@ -5,6 +5,7 @@ import CheckOutcome from '@/components/CheckOutcome.vue'
 import DiceStage from '@/components/DiceStage.vue'
 import NoCharacter from '@/components/NoCharacter.vue'
 import SearchSelect from '@/components/SearchSelect.vue'
+import TableShare from '@/components/TableShare.vue'
 import { useDiceEngine } from '@/composables/useDiceEngine'
 import { ATTRIBUTE_IDS, ATTRIBUTE_NAMES, type AttributeId } from '@/domain/attributes'
 import { weaponAttack, weaponDamageLabel, type Weapon } from '@/domain/character'
@@ -34,6 +35,8 @@ interface Hand {
   attack: AttackCheckResult
   damage: DamageResult | null
   criticalDamage: number | null
+  /** Id of the attack at the Session Helper's table, when it was shown there. */
+  tableId: string | null
 }
 
 type Result =
@@ -124,6 +127,7 @@ function resetResults() {
   extraD6.value = null
   rolledLabels.value = null
   error.value = null
+  link.clearTableNote()
 }
 
 watch(checkType, () => {
@@ -161,10 +165,14 @@ async function rollDice(dice: DieSpec[], diceLabels: string[]): Promise<number[]
   }
 }
 
+const whole = (n: number) => Math.trunc(Number(n) || 0)
+
 async function performCheck() {
   const c = character.value
   if (!c || !canRoll.value) return
   extraD6.value = null
+  link.clearTableNote()
+  const shared = link.shares('checks', c.id)
 
   if (checkType.value === 'attribute') {
     const a = attribute.value as AttributeId
@@ -182,6 +190,14 @@ async function performCheck() {
         roll: rolls[0]!,
       }),
     }
+    if (shared) {
+      link.shareThrow({
+        kind: 'attribute',
+        attribute: a,
+        modifier: whole(modifier.value),
+        values: rolls,
+      })
+    }
   } else if (checkType.value === 'talent') {
     const t = talent.value!
     const rolls = await rollDice(
@@ -198,6 +214,14 @@ async function performCheck() {
         attributes: t.attributes.map((a) => ({ attribute: a, value: c.attributes[a] })),
         rolls,
       }),
+    }
+    if (shared) {
+      link.shareThrow({
+        kind: 'talent',
+        talent: t.id,
+        modifier: whole(modifier.value),
+        values: rolls,
+      })
     }
   } else {
     const hands = [
@@ -231,6 +255,14 @@ async function performCheck() {
         }),
         damage: null,
         criticalDamage: null,
+        tableId: shared
+          ? link.shareThrow({
+              kind: 'attack',
+              weapon: h.weapon.id,
+              modifier: whole(h.tempAttack.value),
+              values: [rolls[i]!],
+            })
+          : null,
       })),
     }
   }
@@ -245,7 +277,18 @@ async function rollDamage(hand: Hand) {
     })),
     Array.from({ length: count }, () => `W${sides}`),
   )
-  if (rolls) hand.damage = damage(rolls, weaponModifier, hand.tempDamage())
+  if (!rolls) return
+  const bonus = hand.tempDamage()
+  hand.damage = damage(rolls, weaponModifier, bonus)
+  if (hand.tableId) {
+    link.shareThrow({
+      kind: 'damage',
+      weapon: hand.weapon.id,
+      attack: hand.tableId,
+      modifier: whole(bonus),
+      values: rolls,
+    })
+  }
 }
 
 async function rollCriticalDamage(hand: Hand) {
@@ -253,12 +296,16 @@ async function rollCriticalDamage(hand: Hand) {
     [{ type: 'd6', color: settings.diceColors.critical }],
     ['Kritisch W6'],
   )
-  if (rolls) hand.criticalDamage = rolls[0]!
+  if (!rolls) return
+  hand.criticalDamage = rolls[0]!
+  if (hand.tableId) link.shareThrow({ kind: 'critical', attack: hand.tableId, values: rolls })
 }
 
 async function rollExtraD6() {
   const rolls = await rollDice([{ type: 'd6', color: settings.diceColors.extra }], ['W6'])
-  if (rolls) extraD6.value = rolls[0]!
+  if (!rolls) return
+  extraD6.value = rolls[0]!
+  if (link.shares('freeRolls')) link.shareThrow({ kind: 'free', sides: [6], values: rolls })
 }
 
 const signed = (n: number) => (n > 0 ? `+${n}` : String(n))
@@ -381,6 +428,7 @@ const signed = (n: number) => (n > 0 ? `+${n}` : String(n))
           </button>
         </div>
         <p v-if="error" class="error" role="alert">{{ error }}</p>
+        <TableShare what="checks" :character-id="character.id" />
       </div>
 
       <div class="results" aria-live="polite">

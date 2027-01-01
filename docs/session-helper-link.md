@@ -32,6 +32,7 @@ Prefix `/api/dice-link`. JSON in and out. Errors as everywhere: status plus `{"d
 | `GET ""` | | status, see below |
 | `DELETE ""` | | `{"status": "ok"}`; ends the link |
 | `PUT /character` | `{"character_id": 3 \| null}` | status; the hero PDTP should follow (must belong to the user) |
+| `PUT /session` | `{"session_id": 1 \| null}` | status; the session for throws made in PDTP itself |
 | `POST /rolls` | roll, see below | `{"id": "<text>"}`; replaces an open roll. 409 without a link |
 | `GET /rolls/{id}?wait=0..25` | | `{"status": "waiting" \| "rolling" \| "done" \| "failed" \| "cancelled", "values": [..] \| null, "error": "" }`; answers at once when the status is final, else when it changes from what it was when the request came in or after `wait` seconds |
 | `POST /rolls/{id}/outcome` | `{"text": "QS 2", "tone": "good" \| "bad" \| "neutral"}` | `{"status": "ok"}`; what the roll meant, for PDTP to show |
@@ -41,7 +42,7 @@ Prefix `/api/dice-link`. JSON in and out. Errors as everywhere: status plus `{"d
 
 Status:
 ```json
-{"state": "none" | "connected" | "lost", "label": "PDTP im Browser", "character_id": 3, "pdtp_url": "https://pyditn-web.de/dice/",
+{"state": "none" | "connected" | "lost", "label": "PDTP im Browser", "character_id": 3, "session_id": 1, "pdtp_url": "https://pyditn-web.de/dice/",
  "proposal": null | {"character_id": 3, "changes": [{"area": "Talent", "name": "Klettern", "from": 5, "to": 7, "op": "talent"}]}}
 ```
 `changes` has the shape of `dsa_core.pdtp.changes`; entries with `op` "hinweis" are left out. No other entries left means no proposal.
@@ -69,9 +70,34 @@ Snapshot (always the whole state, so a lost answer does no harm):
  "roll": null | {"id": "…", "title": "Klettern", "subtitle": "Testheld", "dice": [..]},
  "outcome": null | {"roll_id": "…", "text": "QS 2", "tone": "good"},
  "reset": 0,
+ "throws": true,
  "hero": null | {"rev": "a1b2c3", "key": "3", "character": <PDTP character> | null}}
 ```
 `roll` is only there while it waits or is being thrown. `hero.character` is null when `rev` equals the `hero` parameter. `rev` is a hash of the exported values, so damage or conditions don't change it; the server notices a changed hero within about 2 s. Ids inside the exported character are stable: the same weapon has the same id every time.
+
+## Throws made in PDTP itself
+The user can also roll in PDTP without being asked. With `"throws": true` in the snapshot (servers before this feature leave it out) PDTP may send such throws:
+
+`POST /app/throws`
+```json
+{"id": "<8 to 64 characters, chosen by PDTP>", "kind": "attack", "key": "3", "values": [7], "modifier": 2, "weapon": "<id from the snapshot>"}
+```
+| `kind` | Besides `id`, `key`, `values` | At the table |
+|---|---|---|
+| `attribute` | `attribute`, `modifier` | check on an attribute |
+| `talent` | `talent` (PDTP's id), `modifier` | check on a talent |
+| `attack` | `weapon`, `modifier` | attack; with a single opponent in the fight, on that one |
+| `damage` | `weapon`, `attack` (id of the attack throw), `modifier` (on the TP) | damage of that attack; the game master applies it like any other hit |
+| `critical` | `attack` | PDTP's extra W6, added to that damage while the hit is open. Where the session doubles critical damage, it is only shown |
+| `free` | `sides` per die; no `key` needed | pool of dice; from a game master without a hero it is hidden from the players |
+
+`modifier` is -20 to 20, plus makes it easier. Answer: `{"shown": true, "text": "Treffer (7 gegen 13) · Ziel Ork", "tone": "good" | "bad" | "neutral"}`; with `"shown": false` the text says why nothing was logged. Sending the same `id` again gives the same answer and logs nothing. 409 when `key` is not the linked hero, 400 for values, talents or weapons that don't fit.
+
+- The Session Helper evaluates the dice itself, with its own rules, the hero as stored there and his conditions. Its result counts and can differ from PDTP's own; PDTP shows it below as "Am Spieltisch zählt".
+- The throw goes to the session the page shows (`PUT /api/dice-link/session` with `{"session_id": 1}`), else to the only running session of that hero.
+- A check that fits an open request of the game master answers it, once per hero.
+- Damage without a target: the game master picks one at the event (`POST /api/sessions/{id}/rolls/{roll_id}/target` with `{"combatant_id": 5}`), then it is a hit like any other.
+- PDTP asks the user: "Am Spieltisch zeigen" is on for checks of the linked hero and off for free rolls. "Manuelle Eingabe" is never sent.
 
 ## Reachability
 PDTP calls the Session Helper from the browser, so both have to fit together: a PDTP page served over https reaches a Session Helper over https, but browsers block one over plain http (for `http://localhost` some allow it after asking). The Session Helper has to run as one process, because the link lives in its memory.
