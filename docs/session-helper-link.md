@@ -71,6 +71,7 @@ Snapshot (always the whole state, so a lost answer does no harm):
  "outcome": null | {"roll_id": "…", "text": "QS 2", "tone": "good"},
  "reset": 0,
  "throws": true,
+ "table": null | {"id": 1, "name": "Die Furt", "status": "running"},
  "hero": null | {"rev": "a1b2c3", "key": "3", "character": <PDTP character> | null}}
 ```
 `roll` is only there while it waits or is being thrown. `hero.character` is null when `rev` equals the `hero` parameter. `rev` is a hash of the exported values, so damage or conditions don't change it; the server notices a changed hero within about 2 s. Ids inside the exported character are stable: the same weapon has the same id every time.
@@ -80,7 +81,7 @@ The user can also roll in PDTP without being asked. With `"throws": true` in the
 
 `POST /app/throws`
 ```json
-{"id": "<8 to 64 characters, chosen by PDTP>", "kind": "attack", "key": "3", "values": [7], "modifier": 2, "weapon": "<id from the snapshot>"}
+{"id": "<8 to 64 characters, chosen by PDTP>", "kind": "attack", "key": "3", "session_id": 1, "values": [7], "modifier": 2, "weapon": "<id from the snapshot>"}
 ```
 | `kind` | Besides `id`, `key`, `values` | At the table |
 |---|---|---|
@@ -94,7 +95,9 @@ The user can also roll in PDTP without being asked. With `"throws": true` in the
 `modifier` is -20 to 20, plus makes it easier. Answer: `{"shown": true, "text": "Treffer (7 gegen 13) · Ziel Ork", "tone": "good" | "bad" | "neutral"}`; with `"shown": false` the text says why nothing was logged. Sending the same `id` again gives the same answer and logs nothing. 409 when `key` is not the linked hero, 400 for values, talents or weapons that don't fit.
 
 - The Session Helper evaluates the dice itself, with its own rules, the hero as stored there and his conditions. Its result counts and can differ from PDTP's own; PDTP shows it below as "Am Spieltisch zählt".
-- The throw goes to the session the page shows (`PUT /api/dice-link/session` with `{"session_id": 1}`), else to the only running session of that hero.
+- The selected session (`PUT /api/dice-link/session` with `{"session_id": 1}`) takes precedence. Only before a selection may the server infer the sole running session of the hero or GM. If the selection ends or becomes unavailable, `table` becomes null and throws stay private until the user picks a valid table.
+- PDTP shows the destination beside the sharing switch and sends its id as `session_id` on each throw. The server checks this against the current destination. A stale id returns `shown: false`. Older servers omit `table` and older clients omit `session_id`.
+- “Privater Testwurf” in the Session Helper is a single requested W6 through the roll channel. It returns an outcome only to PDTP and never records a session roll.
 - A check that fits an open request of the game master answers it, once per hero.
 - Damage without a target: the game master picks one at the event (`POST /api/sessions/{id}/rolls/{roll_id}/target` with `{"combatant_id": 5}`), then it is a hit like any other.
 - PDTP asks the user: "Am Spieltisch zeigen" is on for checks of the linked hero and off for free rolls. "Manuelle Eingabe" is never sent.

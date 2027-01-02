@@ -6,10 +6,12 @@ import { useClickOutside } from '@/composables/useClickOutside'
 import { characterDisplayName } from '@/domain/character'
 import { useCharacterStore } from '@/stores/characters'
 import { useLinkStore } from '@/stores/link'
+import LinkOptions from './LinkOptions.vue'
 import ThrowSettings from './ThrowSettings.vue'
 
 const store = useCharacterStore()
 const link = useLinkStore()
+const linkOpen = ref(false)
 const throwOpen = ref(false)
 const throwContainer = ref<HTMLElement | null>(null)
 useClickOutside(throwContainer, () => (throwOpen.value = false))
@@ -59,13 +61,43 @@ function removeActive() {
       </option>
     </select>
     <button class="primary" @click="store.create()">Neuer Charakter</button>
+    <button
+      v-if="link.state.status !== 'connected'"
+      aria-controls="connect-helper"
+      :aria-expanded="linkOpen"
+      @click="linkOpen = !linkOpen"
+    >
+      Mit Session Helper verbinden
+    </button>
     <button class="danger" :disabled="!store.active" @click="removeActive">
       Charakter löschen
     </button>
   </div>
+  <div
+    v-if="linkOpen && link.state.status !== 'connected'"
+    id="connect-helper"
+    class="pairing panel"
+  >
+    <p>
+      Öffne am Spieltisch „Mit PDTP verbinden“. Wähle dort „PDTP öffnen“, scanne den QR-Code oder
+      füge den kopierten Link hier ein.
+    </p>
+    <LinkOptions />
+  </div>
 </template>
 
 <style scoped>
+.pairing {
+  max-width: 32rem;
+  margin: 0 auto 1rem;
+  padding: 1rem;
+}
+
+.pairing p {
+  margin: 0;
+  text-align: left;
+}
+
 .character-bar {
   display: flex;
   flex-wrap: wrap;

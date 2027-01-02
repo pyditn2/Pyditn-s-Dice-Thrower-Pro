@@ -82,6 +82,7 @@ export const useLinkStore = defineStore('link', () => {
   const heroId = ref<string | null>(null)
   /** The connected server takes the user's own rolls. */
   const takesThrows = ref(false)
+  const table = ref<LinkSnapshot['table']>()
   /** What became of the user's last own roll at the table. */
   const tableNote = ref<ThrowAnswer | null>(null)
 
@@ -221,6 +222,8 @@ export const useLinkStore = defineStore('link', () => {
   // --- rolls -----------------------------------------------------------------------------------------
 
   function handleSnapshot(snapshot: LinkSnapshot): void {
+    if (table.value?.id !== snapshot.table?.id) clearTableNote()
+    table.value = snapshot.table
     takesThrows.value = snapshot.throws
     handleRoll(snapshot)
     handleHero(snapshot)
@@ -402,6 +405,7 @@ export const useLinkStore = defineStore('link', () => {
   let noteFor: string | null = null
 
   function resetTable(): void {
+    table.value = undefined
     takesThrows.value = false
     clearTableNote()
   }
@@ -413,18 +417,39 @@ export const useLinkStore = defineStore('link', () => {
 
   /** Whether the user's checks with this character, or free rolls, go to the table right now. */
   function shares(what: 'checks' | 'freeRolls', characterId: string | null = null): boolean {
-    if (!takesThrows.value || !settingsStore.settings.share[what]) return false
+    if (table.value === null || !takesThrows.value || !settingsStore.settings.share[what])
+      return false
     return what === 'freeRolls' || (characterId !== null && characterId === heroId.value)
   }
 
+  /** Capture the displayed destination before the dice start moving. */
+  function destination() {
+    return { session_id: table.value?.id, hero: heroId.value, server: state.value.server }
+  }
+
   /** Sends a roll the user made here. Returns its id, for the damage that may follow. */
-  function shareThrow(own: OwnThrow): string {
+  function shareThrow(own: OwnThrow, target = destination()): string {
     const id = newId()
     const key = heroKey
+    const unchanged = () =>
+      takesThrows.value &&
+      table.value !== null &&
+      target.session_id === table.value?.id &&
+      target.hero === heroId.value &&
+      target.server === state.value.server
     noteFor = id
     tableNote.value = null
     sending = sending.then(async () => {
-      const answer = await client.postThrow(id, key, own)
+      if (!unchanged()) {
+        if (noteFor === id)
+          tableNote.value = {
+            shown: false,
+            text: 'Der Spieltisch hat gewechselt. Der Wurf bleibt in PDTP.',
+            tone: 'neutral',
+          }
+        return
+      }
+      const answer = await client.postThrow(id, key, { ...own, session_id: target.session_id })
       // A later roll has its own note.
       if (answer && noteFor === id) tableNote.value = answer
     })
@@ -538,6 +563,8 @@ export const useLinkStore = defineStore('link', () => {
     heroId,
     heroName,
     takesThrows,
+    destination,
+    table,
     tableNote,
     shares,
     shareThrow,

@@ -305,6 +305,24 @@ describe('own rolls for the table', () => {
     expect(link.shares('checks', link.heroId)).toBe(false)
   })
 
+  it('keeps stale and unavailable destinations private', async () => {
+    const link = await withHero({
+      throws: true,
+      table: { id: 12, name: 'Furt', status: 'running' },
+    })
+    const target = link.destination()
+    link.shareThrow({ kind: 'attribute', attribute: 'MU', values: [5] }, target)
+    await settle()
+    expect(throws()[0]!.body.session_id).toBe(12)
+    link.table = { id: 15, name: 'Wald', status: 'running' }
+    link.shareThrow({ kind: 'attribute', attribute: 'MU', values: [5] }, target)
+    await settle()
+    expect(throws()).toHaveLength(1)
+    expect(link.tableNote?.shown).toBe(false)
+    link.table = null
+    expect(link.shares('checks', link.heroId)).toBe(false)
+  })
+
   it('sends throws one after the other, with the hero and an id each', async () => {
     const link = await withHero()
     const attack = link.shareThrow({ kind: 'attack', weapon: 'w', values: [3] })

@@ -20,10 +20,19 @@ const foreign = computed(() => props.what === 'checks' && props.characterId !== 
 
 <template>
   <div v-if="link.takesThrows" class="table-share">
-    <p v-if="foreign" class="hint">
+    <p v-if="link.table === null" class="hint" role="status">
+      Privat · Wähle im Session Helper eine passende Session, um Würfe zu teilen.
+    </p>
+    <p v-else-if="foreign" class="hint">
       Am Spieltisch erscheinen nur Proben von {{ link.heroName ?? 'deinem verbundenen Helden' }}.
     </p>
     <template v-else>
+      <p class="destination">
+        <strong>{{ settings.share[what] ? 'Am Tisch' : 'Privat' }}</strong>
+        · {{ link.heroName ?? 'Spielleitung' }} · {{ link.table?.name ?? 'Session Helper' }}
+        <span v-if="link.table?.status === 'planned'">(geplant)</span>
+        <span v-if="link.table?.status === 'paused'">(pausiert)</span>
+      </p>
       <label class="check">
         <input v-model="settings.share[what]" type="checkbox" />
         Am Spieltisch zeigen
@@ -43,6 +52,10 @@ const foreign = computed(() => props.what === 'checks' && props.characterId !== 
   font-size: 0.9rem;
 }
 
+.destination {
+  margin: 0 0 0.25rem;
+  overflow-wrap: anywhere;
+}
 .check {
   display: inline-flex;
   align-items: center;

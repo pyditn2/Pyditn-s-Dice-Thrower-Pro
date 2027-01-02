@@ -37,6 +37,7 @@ interface Hand {
   criticalDamage: number | null
   /** Id of the attack at the Session Helper's table, when it was shown there. */
   tableId: string | null
+  destination: ReturnType<typeof link.destination>
 }
 
 type Result =
@@ -172,7 +173,9 @@ async function performCheck() {
   if (!c || !canRoll.value) return
   extraD6.value = null
   link.clearTableNote()
-  const shared = link.shares('checks', c.id)
+  const enabled = link.shares('checks', c.id)
+  const shared = () => enabled && link.shares('checks', c.id)
+  const destination = link.destination()
 
   if (checkType.value === 'attribute') {
     const a = attribute.value as AttributeId
@@ -190,13 +193,16 @@ async function performCheck() {
         roll: rolls[0]!,
       }),
     }
-    if (shared) {
-      link.shareThrow({
-        kind: 'attribute',
-        attribute: a,
-        modifier: whole(modifier.value),
-        values: rolls,
-      })
+    if (shared()) {
+      link.shareThrow(
+        {
+          kind: 'attribute',
+          attribute: a,
+          modifier: whole(modifier.value),
+          values: rolls,
+        },
+        destination,
+      )
     }
   } else if (checkType.value === 'talent') {
     const t = talent.value!
@@ -215,13 +221,16 @@ async function performCheck() {
         rolls,
       }),
     }
-    if (shared) {
-      link.shareThrow({
-        kind: 'talent',
-        talent: t.id,
-        modifier: whole(modifier.value),
-        values: rolls,
-      })
+    if (shared()) {
+      link.shareThrow(
+        {
+          kind: 'talent',
+          talent: t.id,
+          modifier: whole(modifier.value),
+          values: rolls,
+        },
+        destination,
+      )
     }
   } else {
     const hands = [
@@ -255,13 +264,17 @@ async function performCheck() {
         }),
         damage: null,
         criticalDamage: null,
-        tableId: shared
-          ? link.shareThrow({
-              kind: 'attack',
-              weapon: h.weapon.id,
-              modifier: whole(h.tempAttack.value),
-              values: [rolls[i]!],
-            })
+        destination,
+        tableId: shared()
+          ? link.shareThrow(
+              {
+                kind: 'attack',
+                weapon: h.weapon.id,
+                modifier: whole(h.tempAttack.value),
+                values: [rolls[i]!],
+              },
+              destination,
+            )
           : null,
       })),
     }
@@ -280,14 +293,17 @@ async function rollDamage(hand: Hand) {
   if (!rolls) return
   const bonus = hand.tempDamage()
   hand.damage = damage(rolls, weaponModifier, bonus)
-  if (hand.tableId) {
-    link.shareThrow({
-      kind: 'damage',
-      weapon: hand.weapon.id,
-      attack: hand.tableId,
-      modifier: whole(bonus),
-      values: rolls,
-    })
+  if (hand.tableId && link.shares('checks', hand.destination.hero)) {
+    link.shareThrow(
+      {
+        kind: 'damage',
+        weapon: hand.weapon.id,
+        attack: hand.tableId,
+        modifier: whole(bonus),
+        values: rolls,
+      },
+      hand.destination,
+    )
   }
 }
 
@@ -298,14 +314,17 @@ async function rollCriticalDamage(hand: Hand) {
   )
   if (!rolls) return
   hand.criticalDamage = rolls[0]!
-  if (hand.tableId) link.shareThrow({ kind: 'critical', attack: hand.tableId, values: rolls })
+  if (hand.tableId && link.shares('checks', hand.destination.hero))
+    link.shareThrow({ kind: 'critical', attack: hand.tableId, values: rolls }, hand.destination)
 }
 
 async function rollExtraD6() {
+  const destination = link.shares('freeRolls') && link.destination()
   const rolls = await rollDice([{ type: 'd6', color: settings.diceColors.extra }], ['W6'])
   if (!rolls) return
   extraD6.value = rolls[0]!
-  if (link.shares('freeRolls')) link.shareThrow({ kind: 'free', sides: [6], values: rolls })
+  if (destination && link.shares('freeRolls'))
+    link.shareThrow({ kind: 'free', sides: [6], values: rolls }, destination)
 }
 
 const signed = (n: number) => (n > 0 ? `+${n}` : String(n))

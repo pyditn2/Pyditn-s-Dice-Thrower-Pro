@@ -55,10 +55,13 @@ export interface LinkSnapshot {
   hero: LinkHero | null
   /** The server takes rolls made here on the user's own account (older ones don't). */
   throws: boolean
+  /** Missing on legacy servers. Null when there is no suitable destination. */
+  table?: { id: number; name: string; status: string } | null
 }
 
 /** Dice the user threw here, without the Session Helper asking for them. */
 export interface OwnThrow {
+  session_id?: number
   kind: 'attribute' | 'talent' | 'attack' | 'damage' | 'critical' | 'free'
   values: number[]
   /** On the check; for damage on the TP. */
@@ -155,7 +158,20 @@ export function parseSnapshot(raw: unknown): LinkSnapshot | null {
     hero = { rev, key, character }
   }
 
+  let table: LinkSnapshot['table']
+  if ('table' in raw) {
+    table = null
+    if (isObject(raw.table)) {
+      const id = asInt(raw.table.id, 0)
+      const name = asString(raw.table.name)
+      const status = asString(raw.table.status)
+      if (id > 0 && name && (status === 'running' || status === 'planned' || status === 'paused'))
+        table = { id, name, status }
+    }
+  }
+
   return {
+    table,
     version,
     roll,
     outcome,
