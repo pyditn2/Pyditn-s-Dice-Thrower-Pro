@@ -100,6 +100,7 @@ const labels = computed(
 )
 
 async function performRoll() {
+  const destination = link.shares('freeRolls') && link.destination()
   const n = diceCount.value
   const rolledSides = sides.value
   // W20 use the attribute colours (MU when none is chosen), all other dice the damage colour.
@@ -132,7 +133,7 @@ async function performRoll() {
       attributeValue: null,
       check: null,
     }))
-    share(results.value, rolledSides)
+    if (destination) share(results.value, rolledSides, destination)
     return
   }
   results.value = values.map((value, i) => {
@@ -146,16 +147,23 @@ async function performRoll() {
       check: attribute && attributeValue !== null ? singleCheck(value, attributeValue) : null,
     }
   })
-  share(results.value, rolledSides)
+  if (destination) share(results.value, rolledSides, destination)
 }
 
-function share(rolled: DieResult[], rolledSides: number) {
+function share(
+  rolled: DieResult[],
+  rolledSides: number,
+  destination: ReturnType<typeof link.destination>,
+) {
   if (!link.shares('freeRolls')) return
-  link.shareThrow({
-    kind: 'free',
-    sides: rolled.map(() => rolledSides),
-    values: rolled.map((die) => die.value),
-  })
+  link.shareThrow(
+    {
+      kind: 'free',
+      sides: rolled.map(() => rolledSides),
+      values: rolled.map((die) => die.value),
+    },
+    destination,
+  )
 }
 </script>
 

@@ -131,6 +131,22 @@ describe('checks at the table', () => {
     expect(sent).toEqual([])
   })
 
+  it('names the destination and switches to private when it disappears', async () => {
+    const { link } = setup()
+    link.table = { id: 12, name: 'Die Furt', status: 'running' }
+    const wrapper = mount(ChecksView, { global: { stubs } })
+    expect(wrapper.find('.destination').text()).toContain('Am Tisch · Testheld · Die Furt')
+    await wrapper.find('.table-share input').setValue(false)
+    expect(wrapper.find('.destination').text()).toContain('Privat')
+    await wrapper.find('.table-share input').setValue(true)
+    link.table = null
+    await flushPromises()
+    expect(wrapper.find('.table-share').text()).toContain('Privat')
+    dice.next = [[7]]
+    await click(wrapper, 'Würfeln')
+    expect(sent).toEqual([])
+  })
+
   it('shows what became of the roll at the table', async () => {
     const { link } = setup()
     const wrapper = mount(ChecksView, { global: { stubs } })
